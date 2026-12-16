@@ -84,17 +84,27 @@ function updateWidget() {
   post({ type: 'widget', content: widgetContent(data, today().slice(0, 7), W, today()) });
 }
 
-/** Asks the iPhone app to (re)schedule the evening owls for the coming days, at the chosen time. */
-function scheduleOwls() {
-  const evenings = settings.reminderOn ? upcomingReminders(data.expenses, new Date(), 30, settings.reminderTime, W) : [];
+/** The evening owls from [from] on (30 evenings, if the reminder is on), with the month's recap on each 1st. */
+function owlsFrom(from) {
+  const evenings = settings.reminderOn ? upcomingReminders(data.expenses, from, 30, settings.reminderTime, W) : [];
   // On the 1st, a second owl sums up the month just finished (opens the Ledger, not Record expense).
   const recaps = evenings.filter((o) => o.date.endsWith('-01')).flatMap((o) => {
     const r = monthRecap(data, recapMonthFor(o.date));
     return r ? [{ ...o, id: `recap-${r.month}`, route: '#/', title: W.recapTitle(fmt(`${r.month}-01`, { month: 'long' })), body: recapText(r, W) }] : [];
   });
-  post({ type: 'schedule', enabled: settings.reminderOn, reminders: [...evenings, ...recaps] });
-  // On the web the same owls go to the owl box, where the service worker finds today's when the push comes.
-  if (!nativeBridge) window.owlBox?.set('owls', { owls: [...evenings, ...recaps], fallback: { title: W.owlNothing, body: 'Tap to record what you spent.' } }).catch(() => {});
+  return [...evenings, ...recaps];
+}
+
+/** Asks the iPhone app to (re)schedule the evening owls for the coming days, at the chosen time. */
+function scheduleOwls() {
+  post({ type: 'schedule', enabled: settings.reminderOn, reminders: owlsFrom(new Date()) });
+  // On the web the owls go to the owl box, where the service worker finds today's when the push comes. Today's
+  // stays in even after the reminder time, since the push can arrive a little late (or be sent again).
+  if (!nativeBridge) {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    window.owlBox?.set('owls', { owls: owlsFrom(midnight), fallback: { title: W.owlNothing, body: 'Tap to record what you spent.' } }).catch(() => {});
+  }
 }
 
 /** Finds out whether this device gets the owl as a push (and whether notifications are blocked). */

@@ -1497,7 +1497,9 @@ test('the service worker shows today\'s owl on a push and opens Quick add on a t
 
 test('the app keeps the owl box filled, offers the switch, and follows a tapped owl', () => {
   const app = readFileSync(webFile('js/app.js'), 'utf8');
-  assert.match(app, /window\.owlBox\?\.set\('owls', \{ owls: \[\.\.\.evenings, \.\.\.recaps\], fallback:/);
+  assert.match(app, /window\.owlBox\?\.set\('owls', \{ owls: owlsFrom\(midnight\), fallback:/);
+  assert.match(app, /midnight\.setHours\(0, 0, 0, 0\);/);
+  assert.match(app, /post\(\{ type: 'schedule', enabled: settings\.reminderOn, reminders: owlsFrom\(new Date\(\)\) \}\);/);
   assert.match(app, /'push-on': \(\) => pushOn\(\),/);
   assert.match(app, /'push-off': \(\) => pushOff\(\),/);
   assert.match(app, /if \('reminderOn' in change \|\| 'reminderTime' in change\) syncPush\(\);/);
@@ -1513,4 +1515,18 @@ test('a background script that never starts gives a clear error instead of waiti
 
 test('the app points at the deployed push Worker', () => {
   assert.equal(PUSH.worker, 'https://expensiarmus-push.expensiarmus-owl.workers.dev');
+});
+
+test('the owl box keeps today\'s owl after the reminder time, with the day\'s count and total', async () => {
+  const { upcomingReminders } = await import('../js/reminder.js');
+  const { wordsFor } = await import('../js/words.js');
+  const list = [e('2026-12-16', 4250, 'SUPERMARKET', 100, null, 'Lidl'), e('2026-12-16', 300, 'FUEL', 100, null, 'Metro')];
+  // Counted from midnight (as the owl box is), today's 16:49 owl is there even at 17:00.
+  const fromMidnight = upcomingReminders(list, new Date(2026, 11, 16, 0, 0), 30, '16:49', wordsFor(true));
+  assert.equal(fromMidnight[0].date, '2026-12-16');
+  assert.equal(fromMidnight[0].title, '🦉 Owl post: anything else for the ledger?');
+  assert.equal(fromMidnight[0].body, 'Today: 2 expenses, €45.50. Tap to add anything you missed.');
+  assert.equal(fromMidnight.length, 30);
+  // Counted from 17:00 (as for the iPhone app's scheduled notifications), today's is gone: the bug the box had.
+  assert.equal(upcomingReminders(list, new Date(2026, 11, 16, 17, 0), 30, '16:49', wordsFor(true))[0].date, '2026-12-17');
 });

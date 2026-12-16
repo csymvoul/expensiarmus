@@ -61,7 +61,8 @@ export async function sendDue(env, now = new Date(), send = (req) => fetch(req))
     let res;
     try {
       res = await send(await pushRequest(sub.endpoint, keys, now.getTime()));
-    } catch {
+    } catch (err) {
+      console.log(`push to ${new URL(sub.endpoint).hostname} threw: ${err?.message ?? err}`);
       res = null;
     }
     if (res && (res.status === 404 || res.status === 410)) {
@@ -75,11 +76,14 @@ export async function sendDue(env, now = new Date(), send = (req) => fetch(req))
       changed = true;
       report.sent++;
     } else {
-      kept.push(sub); // try again on the next run, within the hour
+      // Say why (the push service's status and reason), for `wrangler tail`; try again on the next run, within the hour.
+      if (res) console.log(`push to ${new URL(sub.endpoint).hostname} refused: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
+      kept.push(sub);
       report.failed++;
     }
   }
   if (changed) await store(env, kept);
+  if (report.sent || report.gone || report.failed) console.log(`owls: ${JSON.stringify(report)}`);
   return report;
 }
 

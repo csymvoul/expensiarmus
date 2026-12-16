@@ -1,5 +1,20 @@
 # Changelog
 
+## Web app 1.26.1 – unreleased (2026-12-16)
+
+### Fixed
+- **A late push showed the plain owl instead of the day's count and total.** The owl box dropped today's owl once the reminder time had passed (a rule it inherited from scheduling the iPhone app's notifications), so a push arriving a few minutes late, or sent again, found nothing for today and showed "Owl post: did you forget the ledger?" / "Tap to record what you spent." The owl box now counts from midnight, so today's owl stays in, its words kept up to date as you record; the iPhone app's own scheduling is unchanged.
+
+### Changed
+- The push Worker logs why a push fails (the push service's status and reason) and what each run did, for `npx wrangler@4 tail`. Deployed.
+
+### Tests
+- Web 119 (1 new: today's owl from midnight with the day's count and total, and that counting from after the reminder time loses it; the wiring test updated), Worker 10. All passing. Checked in a browser at 17:02 with a 16:49 reminder: the owl box holds today's owl, "Today: 1 expense, €42.50".
+- On the iPhone: the push arrived and tapping it opened Quick add (before this fix, with the plain owl).
+
+### Known issues
+- One device could end up registered twice (a new push address next to the old one), giving two owls a day; the older registration was removed by hand. A lasting fix (one entry per device) is proposed, not made.
+
 ## Web app 1.26.0 – unreleased (2026-12-16)
 
 Android and the iPhone app don't change.
