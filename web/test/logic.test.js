@@ -1414,7 +1414,7 @@ test('the category and food cards are tight: rows and the chart closer together'
 });
 
 // --- the evening owl as a push (web app) ---
-import { pushSupport, keyBytes, registration, turnOn, turnOff, updateTime, currentSubscription } from '../js/push.js';
+import { pushSupport, keyBytes, registration, turnOn, turnOff, updateTime, currentSubscription, deviceId, DEVICE_KEY } from '../js/push.js';
 import { PUSH } from '../js/push-config.js';
 import '../js/owlbox.js';
 const owlBox = globalThis.owlBox;
@@ -1529,4 +1529,31 @@ test('the owl box keeps today\'s owl after the reminder time, with the day\'s co
   assert.equal(fromMidnight.length, 30);
   // Counted from 17:00 (as for the iPhone app's scheduled notifications), today's is gone: the bug the box had.
   assert.equal(upcomingReminders(list, new Date(2026, 11, 16, 17, 0), 30, '16:49', wordsFor(true))[0].date, '2026-12-17');
+});
+
+test('each copy of the app has its own device name, made once, sent with every registration', async () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const id = deviceId(storage, () => 'b7f3c2e1-0a4d-4c55-9e21-6f8a2d9c0e11');
+  assert.equal(id, 'b7f3c2e1-0a4d-4c55-9e21-6f8a2d9c0e11');
+  assert.equal(mem.get(DEVICE_KEY), id);
+  assert.equal(deviceId(storage, () => 'another-one-entirely'), id, 'kept, not made again');
+  mem.set(DEVICE_KEY, '<bad>');
+  assert.equal(deviceId(storage, () => 'replaced-bad-name'), 'replaced-bad-name');
+  assert.deepEqual(registration('https://web.push.apple.com/x', '21:30', 'Europe/Athens', id), { endpoint: 'https://web.push.apple.com/x', time: '21:30', tz: 'Europe/Athens', device: id });
+
+  const cfg = { worker: 'https://push.example', publicKey: PUSH.publicKey, device: id };
+  const f = fakePush();
+  await turnOn(cfg, '21:30', 'Europe/Athens', f.sw, f.fetcher);
+  await updateTime(cfg, '21:45', 'Europe/Athens', f.sw, f.fetcher);
+  await turnOff(cfg, f.sw, f.fetcher);
+  const bodies = f.calls.filter((c) => typeof c[0] === 'string' && c[0].startsWith('https://')).map((c) => [c[0].slice(20), c[1].device]);
+  assert.deepEqual(bodies, [['/subscribe', id], ['/subscribe', id], ['/unsubscribe', id]]);
+});
+
+test('while notifications are on, opening the app re-registers quietly with the device name', () => {
+  const app = readFileSync(webFile('js/app.js'), 'utf8');
+  assert.match(app, /const pushConfig = \(\) => \(\{ \.\.\.PUSH, device: deviceId\(storage\) \}\);/);
+  assert.match(app, /if \(state === 'on' && settings\.reminderOn\) updateTime\(pushConfig\(\), settings\.reminderTime, timeZone\(\)\)\.catch\(\(\) => \{\}\);/);
+  assert.doesNotMatch(app, /turnOn\(PUSH|turnOff\(PUSH|updateTime\(PUSH/);
 });

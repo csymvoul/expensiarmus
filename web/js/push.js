@@ -28,9 +28,25 @@ export function keyBytes(b64url) {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
-/** What the Worker is told: the push address, the reminder time and the phone's time zone. Nothing else. */
-export function registration(endpoint, time, tz) {
-  return { endpoint, time, tz };
+/** What the Worker is told: the push address, the reminder time, the phone's time zone and this copy's name. */
+export function registration(endpoint, time, tz, device) {
+  return device ? { endpoint, time, tz, device } : { endpoint, time, tz };
+}
+
+export const DEVICE_KEY = 'expensiarmus.device';
+
+/**
+ * This copy of the app's own random name, made once and kept with its data. With it the Worker keeps one entry per
+ * device, so when iOS hands the app a new push address the old one is replaced instead of sending a second owl.
+ */
+export function deviceId(storage, make = () => crypto.randomUUID()) {
+  let id = null;
+  try { id = storage.getItem(DEVICE_KEY); } catch { /* no storage: a new name each time is still safe */ }
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id ?? '')) {
+    id = make();
+    try { storage.setItem(DEVICE_KEY, id); } catch { /* see above */ }
+  }
+  return id;
 }
 
 async function call(worker, path, body, fetcher) {
@@ -61,27 +77,30 @@ export async function currentSubscription(sw = navigator.serviceWorker, ms = 100
  * Turns the pushes on: subscribes (iOS asks for permission first; the caller has already asked) and registers
  * the address, time and time zone with the Worker.
  */
-export async function turnOn({ worker, publicKey }, time, tz, sw = navigator.serviceWorker, fetcher = fetch) {
+export async function turnOn({ worker, publicKey, device }, time, tz, sw = navigator.serviceWorker, fetcher = fetch) {
   const reg = await readyWithin(sw);
   const sub = (await reg.pushManager.getSubscription())
     ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-  await call(worker, '/subscribe', registration(sub.endpoint, time, tz), fetcher);
+  await call(worker, '/subscribe', registration(sub.endpoint, time, tz, device), fetcher);
   return sub;
 }
 
-/** Tells the Worker a new time (or time zone), when the pushes are on. */
-export async function updateTime({ worker }, time, tz, sw = navigator.serviceWorker, fetcher = fetch) {
+/**
+ * Tells the Worker the current address, time and time zone, when the pushes are on: after a new time, and each
+ * time the app opens (so a new address from iOS replaces the old one; the Worker only writes when it changed).
+ */
+export async function updateTime({ worker, device }, time, tz, sw = navigator.serviceWorker, fetcher = fetch) {
   const sub = await currentSubscription(sw);
-  if (sub) await call(worker, '/subscribe', registration(sub.endpoint, time, tz), fetcher);
+  if (sub) await call(worker, '/subscribe', registration(sub.endpoint, time, tz, device), fetcher);
   return !!sub;
 }
 
 /** Turns the pushes off: the Worker forgets the address and the browser drops the subscription. */
-export async function turnOff({ worker }, sw = navigator.serviceWorker, fetcher = fetch) {
+export async function turnOff({ worker, device }, sw = navigator.serviceWorker, fetcher = fetch) {
   const sub = await currentSubscription(sw);
   if (!sub) return;
   try {
-    await call(worker, '/unsubscribe', { endpoint: sub.endpoint }, fetcher);
+    await call(worker, '/unsubscribe', device ? { endpoint: sub.endpoint, device } : { endpoint: sub.endpoint }, fetcher);
   } finally {
     await sub.unsubscribe();
   }

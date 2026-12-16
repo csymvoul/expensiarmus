@@ -10,7 +10,7 @@ import { load, save, KEY } from './store.js';
 import { upcomingReminders } from './reminder.js';
 import { wordsFor } from './words.js';
 import { widgetContent } from './widget.js';
-import { pushSupport, environment, currentSubscription, turnOn, turnOff, updateTime } from './push.js';
+import { pushSupport, environment, currentSubscription, turnOn, turnOff, updateTime, deviceId } from './push.js';
 import { PUSH } from './push-config.js';
 import { loadSettings, saveSettings, validTime } from './settings.js';
 
@@ -59,6 +59,8 @@ const post = (message) => nativeBridge?.postMessage(message);
 // Outside the iPhone app, the evening owl can come as a push from the Worker (push/): 'ready', 'install' or 'unsupported'.
 const PUSH_SUPPORT = pushSupport({ native: !!nativeBridge, configured: !!PUSH.worker, ...environment(window) });
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+// The Worker's settings plus this copy's own name (one entry per device on the Worker).
+const pushConfig = () => ({ ...PUSH, device: deviceId(storage) });
 
 /** Applies the settings: number style, wording, theme (also for the iPhone app's own colours). */
 function applySettings() {
@@ -116,6 +118,8 @@ async function refreshPush() {
   } catch {
     state = 'off';
   }
+  // While on, re-register quietly each time the app opens: a new address from iOS then replaces the old one.
+  if (state === 'on' && settings.reminderOn) updateTime(pushConfig(), settings.reminderTime, timeZone()).catch(() => {});
   if (state !== ui.push.state) {
     ui.push = { state, error: '' };
     if (route().name === 'settings') render();
@@ -126,9 +130,9 @@ async function refreshPush() {
 async function syncPush() {
   if (PUSH_SUPPORT !== 'ready' || ui.push.state !== 'on') return;
   try {
-    if (settings.reminderOn) await updateTime(PUSH, settings.reminderTime, timeZone());
+    if (settings.reminderOn) await updateTime(pushConfig(), settings.reminderTime, timeZone());
     else {
-      await turnOff(PUSH);
+      await turnOff(pushConfig());
       ui.push = { state: 'off', error: '' };
     }
   } catch (err) {
@@ -146,7 +150,7 @@ async function pushOn() {
     if (permission !== 'granted') {
       ui.push = { state: permission === 'denied' ? 'denied' : 'off', error: '' };
     } else {
-      await turnOn(PUSH, settings.reminderTime, timeZone());
+      await turnOn(pushConfig(), settings.reminderTime, timeZone());
       ui.push = { state: 'on', error: '' };
     }
   } catch (err) {
@@ -159,7 +163,7 @@ async function pushOff() {
   ui.push = { state: 'busy', error: '' };
   render();
   try {
-    await turnOff(PUSH);
+    await turnOff(pushConfig());
     ui.push = { state: 'off', error: '' };
   } catch (err) {
     ui.push = { state: 'off', error: `The owl's server may still have this device: ${err.message}` };

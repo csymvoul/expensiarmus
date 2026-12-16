@@ -1,5 +1,20 @@
 # Changelog
 
+## Web app 1.26.2 – unreleased (2026-12-16)
+
+### Fixed
+- **One owl per device.** A phone could end up registered twice with the push Worker (iOS handed the app a new push address and the old one stayed), so two pushes came each evening. Now:
+  - each copy of the app gives itself a random device name once (kept with its data, `expensiarmus.device`) and sends it with every registration;
+  - the Worker keeps one entry per device name: a new address replaces the old one (keeping today's "sent" mark, so no second owl that day), and several old entries of one device become one; "Turn notifications off" forgets the device by name too;
+  - while notifications are on, the app re-registers quietly each time it opens, so a new address is picked up without doing anything; the Worker only writes when something changed.
+  - Registrations without a device name (from before this update) still work as before.
+
+### Tests
+- Worker 13 (3 new: device names checked, a new address replacing the old one with its sent mark, several entries merging, no write when nothing changed, forgetting by name). Web 121 (2 new: the device name made once and sent with turn on, a new time and turn off; the quiet re-registration on opening). All passing.
+
+### Known issues
+- The phone's two existing registrations predate device names; once the updated app has re-registered, the leftover one is removed by hand.
+
 ## Web app 1.26.1 – unreleased (2026-12-16)
 
 ### Fixed
@@ -13,7 +28,7 @@
 - On the iPhone: the push arrived and tapping it opened Quick add (before this fix, with the plain owl).
 
 ### Known issues
-- One device could end up registered twice (a new push address next to the old one), giving two owls a day; the older registration was removed by hand. A lasting fix (one entry per device) is proposed, not made.
+- One device could end up registered twice (a new push address next to the old one), giving two owls a day; the older registration was removed by hand. Fixed in 1.26.2 (one entry per device).
 
 ## Web app 1.26.0 – unreleased (2026-12-16)
 

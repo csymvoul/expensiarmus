@@ -32,14 +32,16 @@ export async function handleRequest(request, env) {
   if (path === '/subscribe') {
     const { sub, error } = checkSubscription(body);
     if (error) return reply(400, { error }, headers);
-    const list = upsert(await load(env), sub);
+    const before = await load(env);
+    const list = upsert(before, sub);
     if (!list) return reply(409, { error: 'Too many devices registered.' }, headers);
-    await store(env, list);
+    // The app re-registers each time it opens; only write when something changed.
+    if (JSON.stringify(list) !== JSON.stringify(before)) await store(env, list);
     return reply(200, { ok: true, time: sub.time, tz: sub.tz }, headers);
   }
   if (path === '/unsubscribe') {
     if (!isPushEndpoint(body?.endpoint)) return reply(400, { error: 'Unknown endpoint.' }, headers);
-    await store(env, remove(await load(env), body.endpoint));
+    await store(env, remove(await load(env), body.endpoint, body.device));
     return reply(200, { ok: true }, headers);
   }
   return reply(404, { error: 'Not found.' }, headers);

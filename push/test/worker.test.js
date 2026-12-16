@@ -153,3 +153,45 @@ test('a failed push is tried again on the next run', async () => {
   assert.deepEqual(await sendDue(env, new Date('2026-12-16T19:40:00Z'), async () => new Response(null, { status: 201 })), { sent: 1, gone: 0, failed: 0 });
   assert.equal(JSON.parse(env.SUBS.data)[0].lastSent, '2026-12-16');
 });
+
+// --- one entry per device ---
+
+const DEV = 'b7f3c2e1-0a4d-4c55-9e21-6f8a2d9c0e11';
+
+test('a device name must be short and plain; without one the address alone counts', () => {
+  assert.equal(checkSubscription(sub({ device: DEV })).sub.device, DEV);
+  assert.equal(checkSubscription(sub()).sub.device, undefined);
+  assert.match(checkSubscription(sub({ device: 'x' })).error, /device name/);
+  assert.match(checkSubscription(sub({ device: '<script>alert(1)</script>' })).error, /device name/);
+});
+
+test('a new address for a known device replaces the old one, keeping today\'s sent mark', () => {
+  const old = { ...sub({ endpoint: `${APPLE}old`, device: DEV }), lastSent: '2026-12-16' };
+  const other = sub({ endpoint: `${APPLE}tablet`, device: 'aaaaaaaa-other' });
+  const list = upsert([old, other], sub({ endpoint: `${APPLE}new`, device: DEV, time: '21:30' }));
+  assert.deepEqual(list, [{ ...sub({ endpoint: `${APPLE}new`, device: DEV, time: '21:30' }), lastSent: '2026-12-16' }, other]);
+  // The same address registering with a device name (as after this update) takes that name.
+  assert.deepEqual(upsert([sub()], sub({ device: DEV })), [sub({ device: DEV })]);
+  // Two old entries for one device (the address changed twice) become one.
+  const twice = upsert([sub({ endpoint: `${APPLE}1`, device: DEV }), other, sub({ endpoint: `${APPLE}2`, device: DEV })], sub({ endpoint: `${APPLE}3`, device: DEV }));
+  assert.deepEqual(twice.map((s) => s.endpoint), [`${APPLE}3`, `${APPLE}tablet`]);
+  // An unchanged registration leaves the list exactly as it was.
+  const same = [other, { ...sub({ device: DEV }), lastSent: '2026-12-15' }];
+  assert.deepEqual(upsert(same, sub({ device: DEV })), same);
+  // Forgetting a device drops its entry even if the address in the request is no longer the stored one.
+  assert.deepEqual(remove(list, `${APPLE}gone`, DEV), [other]);
+});
+
+test('re-registering without a change doesn\'t write to the store', async () => {
+  const kv = fakeKv([sub({ device: DEV })]);
+  let writes = 0;
+  const put = kv.put;
+  kv.put = async (k, v) => { writes++; return put(k, v); };
+  const env = { SUBS: kv, ALLOWED_ORIGINS: ORIGIN };
+  assert.equal((await handleRequest(post('/subscribe', sub({ device: DEV })), env)).status, 200);
+  assert.equal(writes, 0);
+  assert.equal((await handleRequest(post('/subscribe', sub({ device: DEV, time: '22:00' })), env)).status, 200);
+  assert.equal(writes, 1);
+  assert.equal((await handleRequest(post('/unsubscribe', { endpoint: `${APPLE}other`, device: DEV }), env)).status, 200);
+  assert.deepEqual(JSON.parse(kv.data), []);
+});
