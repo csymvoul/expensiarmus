@@ -28,7 +28,7 @@ A personal, wizard-themed app for tracking monthly spending in euros: a native A
 
 ## iPhone: the web app
 
-The same app also runs as a web app at **https://csymvoul.github.io/expensiarmus/**. Open it in Safari, tap **Share → Add to Home Screen**, and it gets its own icon, opens full screen and works offline. It has the same features and look as the Android app, except the 21:30 reminder: iPhones don't let web apps schedule notifications, so the app's ⚙️ Settings tab explains how to set a daily reminder in the iPhone Reminders app. Data stays on the phone (in Safari's storage for the app), and nothing syncs between phones.
+The same app also runs as a web app at **https://csymvoul.github.io/expensiarmus/**. Open it in Safari, tap **Share → Add to Home Screen**, and it gets its own icon, opens full screen and works offline. It has the same features and look as the Android app. The evening owl comes as a **push notification** once turned on in ⚙️ Settings → Owl reminder (iOS 16.4 or later, from the home-screen app only): iPhones don't let web apps schedule their own notifications, so a small Cloudflare Worker (`push/`) wakes the app at the chosen time and the app writes the owl's words itself from the data on the phone. Without it, Settings explains how to set a daily reminder in the iPhone Reminders app. There is no widget for the web app (iOS gives home-screen web apps none). Data stays on the phone (in Safari's storage for the app), and nothing syncs between phones.
 
 ## iPhone: the app (personal use)
 
@@ -53,7 +53,8 @@ The category, food, tab and Settings emblems are painted pictures (`art/emblems-
   - `reminder/`: alarm scheduling and the notification receiver
   - `ui/`: view model, screens (month, calendar, annals, category, search, add/edit, goals), theme and components
 - Unit tests for all of `model/`, `domain/` and `data/` are in `app/src/test/`.
-- The web app (`web/`) is plain HTML, CSS and JavaScript modules with no build step. Its logic (`web/js/model.js`, `money.js`, `summary.js`, `queries.js`, `csv.js`, `store.js`) mirrors the Kotlin code and uses the same data format; `app.js` draws the screens. It stores data in `localStorage` and works offline through a service worker (`web/sw.js`). Its tests run with Node's built-in test runner (`web/test/`). `web/js/reminder.js` works out the 21:30 reminders for the iPhone app.
+- The web app (`web/`) is plain HTML, CSS and JavaScript modules with no build step. Its logic (`web/js/model.js`, `money.js`, `summary.js`, `queries.js`, `csv.js`, `store.js`) mirrors the Kotlin code and uses the same data format; `app.js` draws the screens. It stores data in `localStorage` and works offline through a service worker (`web/sw.js`). Its tests run with Node's built-in test runner (`web/test/`). `web/js/reminder.js` works out the 21:30 reminders for the iPhone app and, through the owl box (`web/js/owlbox.js`, a small IndexedDB store the service worker can read), for the web app's push owl (`web/js/push.js`).
+- The push Worker (`push/`) is a Cloudflare Worker with no dependencies: it keeps each device's push address, reminder time and time zone (never an expense), and every 5 minutes sends an empty, VAPID-signed push to the devices whose time has come. Its tests run with Node (`push/test/`).
 - The iPhone app (`ios/`) is SwiftUI with a `WKWebView` that serves the bundled `web/` folder from an `expensiarmus://` address. The page talks to Swift through a message handler (`Shell.swift`): `schedule` (notifications, `OwlScheduler.swift`), `save` (backup file, `Backup.swift`) and `share` (share sheet). The Xcode project is generated from `ios/project.yml` with XcodeGen.
 - The Cinzel font is licensed under the SIL Open Font License; see [licenses/Cinzel-OFL.txt](licenses/Cinzel-OFL.txt).
 
@@ -61,3 +62,4 @@ The category, food, tab and Settings emblems are painted pictures (`art/emblems-
 
 - [DEPLOYMENT.md](DEPLOYMENT.md): building the APK and installing it on the phone
 - [CHANGELOG.md](CHANGELOG.md): changes, fixes and known issues
+- [IDEAS.md](IDEAS.md): options considered and set aside, kept for later

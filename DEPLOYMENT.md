@@ -82,9 +82,50 @@ When you change any file in `web/`, also bump `VERSION` in `web/sw.js` (for exam
 1. Open https://csymvoul.github.io/expensiarmus/ in **Safari**. Other browsers can't add web apps to the home screen on all iOS versions.
 2. Tap **Share** → **Add to Home Screen** → **Add**.
 3. Open Expensiarmus from the home screen.
-4. For the evening reminder, follow the steps in the app's ⚙️ Settings tab. It sets up a daily reminder in the iPhone Reminders app.
+4. For the evening owl, open ⚙️ Settings → Owl reminder in the home-screen app and tap **Turn on notifications**, then **Allow** (needs the push Worker below, and iOS 16.4 or later). Without it, Settings explains how to set a daily reminder in the iPhone Reminders app.
 
 Data is stored on the phone only. Use ⚙️ Settings → 📜 Geminio · export CSV from time to time as a backup.
+
+### Evening owl for the web app (push)
+
+The web app's evening owl is a push from a Cloudflare Worker in `push/` (free plan). It stores each device's push address, reminder time and time zone in Cloudflare KV, and every 5 minutes sends an empty push to the devices whose time has come; the phone writes the owl itself. The Worker only accepts registrations from `https://csymvoul.github.io` (`ALLOWED_ORIGINS` in `push/wrangler.toml`) and push addresses of Apple, Google, Mozilla or Microsoft, at most 20.
+
+Test it:
+
+```bash
+cd push && npm test
+```
+
+First-time setup (on the Mac, in `push/`):
+
+1. Keys: `npm run keys` makes the VAPID key pair once. The private half goes to `push/.vapid-private.json` (git-ignored, keep it); the printed public half goes into `web/js/push-config.js` (`publicKey`). Already done: the key in `push-config.js` matches the private file on the Mac it was made on.
+2. Log in to Cloudflare (opens the browser; you sign in and allow Wrangler):
+
+```bash
+npx wrangler@4 login
+```
+
+3. Storage for the push addresses; put the printed `id` into `push/wrangler.toml` (`[[kv_namespaces]]`):
+
+```bash
+npx wrangler@4 kv namespace create SUBS
+```
+
+4. The private key as the Worker's secret:
+
+```bash
+npx wrangler@4 secret put VAPID_PRIVATE_JWK < .vapid-private.json
+```
+
+5. Deploy, and put the printed `https://expensiarmus-push.….workers.dev` address into `web/js/push-config.js` (`worker`), then release the web app as usual. The first deploy asks for the account's workers.dev subdomain (a public name; this account's is `expensiarmus-owl`, so the Worker is at https://expensiarmus-push.expensiarmus-owl.workers.dev). A new subdomain can take a few minutes to answer.
+
+```bash
+npx wrangler@4 deploy
+```
+
+Later changes to the Worker: `npm test`, then `npx wrangler@4 deploy`. To see it run: `npx wrangler@4 tail`.
+
+If `.vapid-private.json` is lost, make new keys (step 1), store the secret again (step 4), release the web app with the new public key, and turn notifications on again on each phone.
 
 ## iPhone app (personal use, free Apple ID)
 

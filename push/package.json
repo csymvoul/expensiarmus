@@ -1,0 +1,11 @@
+{
+  "name": "expensiarmus-push",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that wakes the Expensiarmus web app for its evening owl.",
+  "scripts": {
+    "test": "node --test",
+    "keys": "node scripts/make-keys.mjs",
+    "deploy": "npx wrangler@4 deploy"
+  }
+}

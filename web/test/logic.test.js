@@ -1412,3 +1412,105 @@ test('the category and food cards are tight: rows and the chart closer together'
   assert.match(css, /\.card\.tight \.legend \{ padding: 3px 6px; \}/);
   assert.match(css, /\.card\.tight \.donut \{ margin: 0 auto 4px; \}/);
 });
+
+// --- the evening owl as a push (web app) ---
+import { pushSupport, keyBytes, registration, turnOn, turnOff, updateTime, currentSubscription } from '../js/push.js';
+import { PUSH } from '../js/push-config.js';
+import '../js/owlbox.js';
+const owlBox = globalThis.owlBox;
+
+test('push works in the home-screen app and in browsers that allow it, never in an iPhone Safari tab', () => {
+  const base = { native: false, standalone: true, ios: true, hasPush: true, configured: true };
+  assert.equal(pushSupport(base), 'ready');
+  assert.equal(pushSupport({ ...base, standalone: false }), 'install');
+  assert.equal(pushSupport({ ...base, standalone: false, hasPush: false }), 'install');
+  assert.equal(pushSupport({ ...base, native: true }), 'native');
+  assert.equal(pushSupport({ ...base, configured: false }), 'unsupported');
+  assert.equal(pushSupport({ ...base, ios: false, standalone: false }), 'ready');
+  assert.equal(pushSupport({ ...base, ios: false, hasPush: false }), 'unsupported');
+});
+
+test('the public key is a P-256 point and the Worker only hears address, time and time zone', () => {
+  const k = keyBytes(PUSH.publicKey);
+  assert.equal(k.length, 65);
+  assert.equal(k[0], 4);
+  assert.deepEqual(registration('https://web.push.apple.com/x', '21:30', 'Europe/Athens'), { endpoint: 'https://web.push.apple.com/x', time: '21:30', tz: 'Europe/Athens' });
+});
+
+function fakePush(existing = null) {
+  const calls = [];
+  let sub = existing;
+  const pushManager = {
+    getSubscription: async () => sub,
+    subscribe: async (opts) => { calls.push(['subscribe', opts.userVisibleOnly, opts.applicationServerKey.length]); sub = { endpoint: 'https://web.push.apple.com/new', unsubscribe: async () => { calls.push(['unsubscribe']); sub = null; return true; } }; return sub; },
+  };
+  const fetcher = async (url, init) => { calls.push([url, JSON.parse(init.body)]); return new Response('{}', { status: 200 }); };
+  return { calls, sw: { ready: Promise.resolve({ pushManager }) }, fetcher };
+}
+
+test('turning on subscribes and registers; a new time updates it; turning off forgets it everywhere', async () => {
+  const cfg = { worker: 'https://push.example', publicKey: PUSH.publicKey };
+  const f = fakePush();
+  await turnOn(cfg, '21:30', 'Europe/Athens', f.sw, f.fetcher);
+  assert.deepEqual(f.calls, [['subscribe', true, 65], ['https://push.example/subscribe', { endpoint: 'https://web.push.apple.com/new', time: '21:30', tz: 'Europe/Athens' }]]);
+  f.calls.length = 0;
+  assert.equal(await updateTime(cfg, '22:00', 'Europe/Athens', f.sw, f.fetcher), true);
+  assert.deepEqual(f.calls, [['https://push.example/subscribe', { endpoint: 'https://web.push.apple.com/new', time: '22:00', tz: 'Europe/Athens' }]]);
+  f.calls.length = 0;
+  await turnOff(cfg, f.sw, f.fetcher);
+  assert.deepEqual(f.calls, [['https://push.example/unsubscribe', { endpoint: 'https://web.push.apple.com/new' }], ['unsubscribe']]);
+  assert.equal(await updateTime(cfg, '22:00', 'Europe/Athens', f.sw, f.fetcher), false);
+});
+
+test('a refusal from the Worker is reported with its reason', async () => {
+  const f = fakePush();
+  const refuse = async () => new Response(JSON.stringify({ error: 'Too many devices registered.' }), { status: 409 });
+  await assert.rejects(turnOn({ worker: 'https://push.example', publicKey: PUSH.publicKey }, '21:30', 'Europe/Athens', f.sw, refuse), /Too many devices/);
+});
+
+test('the owl box picks today\'s owls, the recap on the 1st, and a fallback so a push always shows something', () => {
+  const box = { owls: [
+    { date: '2026-12-16', title: 'T16', body: 'B16' },
+    { date: '2027-01-01', title: 'Evening', body: 'E' },
+    { date: '2027-01-01', id: 'recap-2026-12', route: '#/', title: 'Recap', body: 'R' },
+  ], fallback: { title: 'Did you forget?', body: 'Tap.' } };
+  assert.deepEqual(owlBox.pickOwls(box, '2026-12-16'), [{ title: 'T16', body: 'B16', route: '#/edit', tag: 'owl-2026-12-16' }]);
+  assert.deepEqual(owlBox.pickOwls(box, '2027-01-01').map((o) => [o.title, o.route, o.tag]), [['Evening', '#/edit', 'owl-2027-01-01'], ['Recap', '#/', 'recap-2026-12']]);
+  assert.deepEqual(owlBox.pickOwls(box, '2026-12-20'), [{ title: 'Did you forget?', body: 'Tap.', route: '#/edit', tag: 'owl-2026-12-20' }]);
+  assert.equal(owlBox.pickOwls(null, '2026-12-20')[0].title, "Did you record today's expenses?");
+  assert.equal(owlBox.localDay(new Date(2026, 11, 5, 23, 59)), '2026-12-05');
+  const now = Date.parse('2026-12-16T19:31:00Z');
+  assert.ok(owlBox.isFresh({ route: '#/edit', at: now - 60000 }, now));
+  assert.ok(!owlBox.isFresh({ route: '#/edit', at: now - 11 * 60000 }, now));
+  assert.ok(!owlBox.isFresh(undefined, now));
+});
+
+test('the service worker shows today\'s owl on a push and opens Quick add on a tap', () => {
+  const sw = readFileSync(webFile('sw.js'), 'utf8');
+  assert.match(sw, /^importScripts\('js\/owlbox\.js'\);/m);
+  assert.match(sw, /'js\/owlbox\.js', 'js\/push\.js', 'js\/push-config\.js'/);
+  assert.match(sw, /addEventListener\('push'[\s\S]*?self\.owlBox\.pickOwls\(box, self\.owlBox\.localDay\(new Date\(\)\)\)[\s\S]*?showNotification\(o\.title/);
+  assert.match(sw, /addEventListener\('notificationclick'[\s\S]*?owlBox\.set\('open', \{ route, at: Date\.now\(\) \}\)[\s\S]*?postMessage\(\{ type: 'owl-open', route \}\)[\s\S]*?openWindow\(new URL\(`index\.html\$\{route\}`, self\.registration\.scope\)/);
+  const html = readFileSync(webFile('index.html'), 'utf8');
+  assert.ok(html.indexOf('js/owlbox.js') > 0 && html.indexOf('js/owlbox.js') < html.indexOf('js/app.js'));
+});
+
+test('the app keeps the owl box filled, offers the switch, and follows a tapped owl', () => {
+  const app = readFileSync(webFile('js/app.js'), 'utf8');
+  assert.match(app, /window\.owlBox\?\.set\('owls', \{ owls: \[\.\.\.evenings, \.\.\.recaps\], fallback:/);
+  assert.match(app, /'push-on': \(\) => pushOn\(\),/);
+  assert.match(app, /'push-off': \(\) => pushOff\(\),/);
+  assert.match(app, /if \('reminderOn' in change \|\| 'reminderTime' in change\) syncPush\(\);/);
+  assert.match(app, /const permission = await Notification\.requestPermission\(\);/);
+  assert.match(app, /if \(!window\.owlBox\.isFresh\(note, Date\.now\(\)\)\) return;[\s\S]*?window\.expensiarmusOpen\(note\.route\);/);
+  assert.match(app, /event\.data\?\.type !== 'owl-open'/);
+  assert.match(app, /: webReminderHelp\(t\);/);
+});
+
+test('a background script that never starts gives a clear error instead of waiting forever', async () => {
+  await assert.rejects(currentSubscription({ ready: new Promise(() => {}) }, 20), /background script isn't running/);
+});
+
+test('the app points at the deployed push Worker', () => {
+  assert.equal(PUSH.worker, 'https://expensiarmus-push.expensiarmus-owl.workers.dev');
+});

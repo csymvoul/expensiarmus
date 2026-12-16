@@ -1,0 +1,21 @@
+# Expensiarmus push Worker. Deploy steps: DEPLOYMENT.md → "Evening owl for the web app (push)".
+name = "expensiarmus-push"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Every 5 minutes: wake the phones whose reminder time has come (each in its own time zone).
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+# Only the web app may register a phone.
+ALLOWED_ORIGINS = "https://csymvoul.github.io"
+# Who sends the pushes, as Apple and Google ask for it (an https address, so no e-mail is needed).
+VAPID_SUBJECT = "https://csymvoul.github.io/expensiarmus/"
+
+# The push addresses, with their time and time zone. Fill in the id from `npx wrangler kv namespace create SUBS`.
+[[kv_namespaces]]
+binding = "SUBS"
+id = "02d8bb73a74c4b50b7dfc357e738e850"
+
+# Secret (not in this file): VAPID_PRIVATE_JWK, set with `npx wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.json`.

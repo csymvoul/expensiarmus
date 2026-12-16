@@ -5,3 +5,6 @@ keystore.properties
 *.jks
 *.apk
 .DS_Store
+push/.vapid-private.json
+push/node_modules/
+push/.wrangler/

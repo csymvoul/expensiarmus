@@ -1,5 +1,26 @@
 # Changelog
 
+## Web app 1.26.0 – unreleased (2026-12-16)
+
+Android and the iPhone app don't change.
+
+### Added
+- **The evening owl as a push notification for the web app.** On an iPhone without Developer Mode the AltStore app can't be installed, so the home-screen web app now gets the owl itself (iOS 16.4 or later):
+  - **Settings → Owl reminder → Turn on notifications** asks iOS for permission and registers this device's push address, the reminder time and the time zone with a small **Cloudflare Worker** (`push/`). Changing the time or switching the owl off tells the Worker; "Turn notifications off on this device" makes it forget the device.
+  - **The Worker** runs every 5 minutes and sends an empty, VAPID-signed push to each device whose reminder time has come (in its own time zone, summer time included), once a day; a late run still sends it within the hour. Devices that turned notifications off are forgotten. It accepts registrations only from the app's own address and only for Apple/Google/Mozilla/Microsoft push addresses, at most 20, and never sees an expense.
+  - **The phone writes the owl:** the app keeps the coming 30 evenings' owls in a small IndexedDB store (the owl box) that the service worker can read; on a push it shows today's ("Owl post: did you forget the ledger?" or the day's count and total), and on the 1st also last month's recap. With nothing saved it still shows a plain owl, as iOS requires.
+  - **Tapping it opens the app at Quick add** (the recap: the Ledger), whether the app was closed or in the background; a short-lived note covers iOS versions that open the start page instead.
+  - In an iPhone Safari tab, Settings explains that notifications need the home-screen app; the Reminders-app advice stays as a fallback. Until the Worker's address is filled in (`web/js/push-config.js`), the app keeps the old advice.
+- **`IDEAS.md`**: options considered and set aside (Developer Mode on the new iPhone, the Apple Developer Program, GitHub Actions as the sender, bank connections), linked from the README.
+
+### Tests
+- New `push/` tests: 10 (registrations, push addresses, time zones and summer time, once-a-day timing, the VAPID token checked with the public key, sending, forgetting, retrying). Web 117 (9 new: when push is offered, the key, turning on/off and a new time against a fake browser and Worker, the Worker's refusals, a background script that never starts, the owl box's choice of owls and its tap note, and the service worker's and app's wiring). All passing.
+- Checked in a browser with a scratch copy pointing at a placeholder Worker address: the owl box holds the next 30 evenings with the right words, the switch shows, and blocked notifications are explained. The browser pane can't run the service worker on a local address, which is how the 10-second limit for a background script that never starts was found and added.
+
+### Known issues
+- The Worker is deployed at https://expensiarmus-push.expensiarmus-owl.workers.dev (account subdomain `expensiarmus-owl`) and its address is in `web/js/push-config.js`. The push and the tap can only be checked on the iPhone itself.
+- The web app still has no widget: iOS gives home-screen web apps none.
+
 ## 1.24.0 (Android), web app 1.25.0 and iPhone app 1.22.0 – unreleased (2026-11-27)
 
 ### Added

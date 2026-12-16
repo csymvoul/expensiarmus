@@ -10,6 +10,8 @@ import { load, save, KEY } from './store.js';
 import { upcomingReminders } from './reminder.js';
 import { wordsFor } from './words.js';
 import { widgetContent } from './widget.js';
+import { pushSupport, environment, currentSubscription, turnOn, turnOff, updateTime } from './push.js';
+import { PUSH } from './push-config.js';
 import { loadSettings, saveSettings, validTime } from './settings.js';
 
 const app = document.getElementById('app');
@@ -41,7 +43,8 @@ const ui = {
   quick: null, // the Quick add sheet, when open
   monthListTrips: null, // on a month's full list: 'without' leaves trip expenses out
   openDays: new Set(), // on a month's full list: the days opened to show their expenses (all closed at first)
-  listCatsOpen: true, // on a month's full list: the By vault card open (tap its heading to fold it)
+  listCatsOpen: true,
+  push: { state: 'unknown', error: '' }, // the evening owl as a push on this device: unknown, off, on, busy, denied, error // on a month's full list: the By vault card open (tap its heading to fold it)
   importing: null, // Apparate: what the picked CSV would add, waiting for the user to confirm
   annals: { view: 'year', year: Number(today().slice(0, 4)), bar: null },
 };
@@ -53,6 +56,9 @@ let navDepth = 0;
 // Inside the iPhone app the page can talk to Swift through this handler; on the web it is absent.
 const nativeBridge = window.webkit?.messageHandlers?.expensiarmus ?? null;
 const post = (message) => nativeBridge?.postMessage(message);
+// Outside the iPhone app, the evening owl can come as a push from the Worker (push/): 'ready', 'install' or 'unsupported'.
+const PUSH_SUPPORT = pushSupport({ native: !!nativeBridge, configured: !!PUSH.worker, ...environment(window) });
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Applies the settings: number style, wording, theme (also for the iPhone app's own colours). */
 function applySettings() {
@@ -68,6 +74,7 @@ function updateSettings(change) {
   saveSettings(storage, settings);
   applySettings();
   scheduleOwls();
+  if ('reminderOn' in change || 'reminderTime' in change) syncPush();
   updateWidget();
   render();
 }
@@ -86,6 +93,95 @@ function scheduleOwls() {
     return r ? [{ ...o, id: `recap-${r.month}`, route: '#/', title: W.recapTitle(fmt(`${r.month}-01`, { month: 'long' })), body: recapText(r, W) }] : [];
   });
   post({ type: 'schedule', enabled: settings.reminderOn, reminders: [...evenings, ...recaps] });
+  // On the web the same owls go to the owl box, where the service worker finds today's when the push comes.
+  if (!nativeBridge) window.owlBox?.set('owls', { owls: [...evenings, ...recaps], fallback: { title: W.owlNothing, body: 'Tap to record what you spent.' } }).catch(() => {});
+}
+
+/** Finds out whether this device gets the owl as a push (and whether notifications are blocked). */
+async function refreshPush() {
+  if (PUSH_SUPPORT !== 'ready') return;
+  let state;
+  try {
+    state = Notification.permission === 'denied' ? 'denied' : (await currentSubscription()) ? 'on' : 'off';
+  } catch {
+    state = 'off';
+  }
+  if (state !== ui.push.state) {
+    ui.push = { state, error: '' };
+    if (route().name === 'settings') render();
+  }
+}
+
+/** A new reminder time goes to the Worker; switching the reminder off stops the pushes on this device. */
+async function syncPush() {
+  if (PUSH_SUPPORT !== 'ready' || ui.push.state !== 'on') return;
+  try {
+    if (settings.reminderOn) await updateTime(PUSH, settings.reminderTime, timeZone());
+    else {
+      await turnOff(PUSH);
+      ui.push = { state: 'off', error: '' };
+    }
+  } catch (err) {
+    ui.push = { state: 'on', error: `The owl's server didn't take the change: ${err.message}` };
+  }
+  if (route().name === 'settings') render();
+}
+
+async function pushOn() {
+  ui.push = { state: 'busy', error: '' };
+  render();
+  try {
+    // iOS asks once, and only right after a tap.
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      ui.push = { state: permission === 'denied' ? 'denied' : 'off', error: '' };
+    } else {
+      await turnOn(PUSH, settings.reminderTime, timeZone());
+      ui.push = { state: 'on', error: '' };
+    }
+  } catch (err) {
+    ui.push = { state: 'off', error: `Couldn't turn notifications on: ${err.message}` };
+  }
+  render();
+}
+
+async function pushOff() {
+  ui.push = { state: 'busy', error: '' };
+  render();
+  try {
+    await turnOff(PUSH);
+    ui.push = { state: 'off', error: '' };
+  } catch (err) {
+    ui.push = { state: 'off', error: `The owl's server may still have this device: ${err.message}` };
+  }
+  render();
+}
+
+/** The Owl reminder card's words for the web: the push switch where it works, the Reminders app elsewhere. */
+function webReminderHelp(t) {
+  const reminders = `<p class="small soft">Or let the <b>Reminders</b> app do it: add a reminder <i>"Record today's expenses in Expensiarmus"</i>, tap <b>ⓘ</b>, turn on <b>Date</b> and <b>Time</b>, set <b>${t}</b>, <b>Repeat: Daily</b>.</p>`;
+  const banner = `<p class="small soft">After ${t} the app also shows a banner if nothing was recorded that day.</p>`;
+  if (PUSH_SUPPORT === 'install') {
+    return `<p class="small soft">To get the owl as a notification, open Expensiarmus from your Home Screen (in Safari: <b>Share → Add to Home Screen</b>) and turn it on here.</p>${reminders}${banner}`;
+  }
+  if (PUSH_SUPPORT !== 'ready') {
+    return `<p class="small soft">A web app can't send scheduled notifications on iPhone, so let the <b>Reminders</b> app do it: add a reminder <i>"Record today's expenses in Expensiarmus"</i>, tap <b>ⓘ</b>, turn on <b>Date</b> and <b>Time</b>, set <b>${t}</b>, <b>Repeat: Daily</b>. After ${t} the app also shows a banner if nothing was recorded that day.</p>`;
+  }
+  if (!settings.reminderOn) return banner;
+  const what = `every day at ${t}: <i>"${esc(W.owlNothing)}"</i>, or the day's count and total. Tap it to record an expense. Your expenses never leave the phone; the owl's server only knows when to wake it.`;
+  const error = ui.push.error ? `<p class="error">${esc(ui.push.error)}</p>` : '';
+  switch (ui.push.state) {
+    case 'on':
+      return `${error}<p class="small soft">Notifications are on for this device, ${what}</p>
+        <button class="link" data-action="push-off">Turn notifications off on this device</button>`;
+    case 'denied':
+      return `<p class="error">Notifications are blocked for Expensiarmus. ${environment(window).ios ? 'Allow them in iPhone Settings → Notifications → Expensiarmus' : "Allow them for this site in the browser's settings"}, then come back here.</p>${banner}`;
+    case 'busy':
+      return '<p class="small soft">One moment…</p>';
+    default:
+      return `${error}<button class="btn" data-action="push-on"><span class="frame"><span class="frame-inner">Turn on notifications</span></span></button>
+        <p class="small soft">A notification ${what} Your phone asks for permission once.</p>${banner}`;
+  }
 }
 
 function commit(next) {
@@ -1065,7 +1161,7 @@ function settingsScreen() {
   const reminderHelp = nativeBridge
     ? `${denied ? '<p class="error">Notifications are switched off for Expensiarmus. Turn them on in iPhone Settings → Notifications → Expensiarmus.</p>' : ''}
        <p class="small soft">Every day at ${t}: <i>"${esc(W.owlNothing)}"</i>, or the day's count and total. Tap it to record an expense.</p>`
-    : `<p class="small soft">A web app can't send scheduled notifications on iPhone, so let the <b>Reminders</b> app do it: add a reminder <i>"Record today's expenses in Expensiarmus"</i>, tap <b>ⓘ</b>, turn on <b>Date</b> and <b>Time</b>, set <b>${t}</b>, <b>Repeat: Daily</b>. After ${t} the app also shows a banner if nothing was recorded that day.</p>`;
+    : webReminderHelp(t);
   return `${header(W.settings, { icon: TAB_ICONS.settings })}
   <main class="with-tabs">
     ${card(`<h3 class="h-medium card-title"><span class="star-on title-glyph"></span>Favourites</h3>
@@ -1255,6 +1351,8 @@ const actions = {
   go: (el) => go(el.dataset.to),
   tab: (el) => { navDepth = 0; location.replace(el.dataset.to); },
   'month-trips': (el) => { ui.monthListTrips = el.dataset.v; render(); },
+  'push-on': () => pushOn(),
+  'push-off': () => pushOff(),
   'list-cats': () => { ui.listCatsOpen = !ui.listCatsOpen; render(); },
   'list-day': (el) => {
     const d = el.dataset.day;
@@ -1480,9 +1578,25 @@ window.expensiarmusOpen = (hash) => {
 window.addEventListener('owlstatus', () => { if (route().name === 'settings') render(); });
 // Keep the 30-day window of owls rolling whenever the app comes back to the foreground.
 // The widget catches up too (a new month, or a trip's spending recorded elsewhere).
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { scheduleOwls(); updateWidget(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { scheduleOwls(); updateWidget(); takeOwlNote(); refreshPush(); } });
+
+// A tapped owl: the service worker either tells the open app, or leaves a note for the app it launches.
+function takeOwlNote() {
+  window.owlBox?.get('open').then((note) => {
+    if (!window.owlBox.isFresh(note, Date.now())) return;
+    window.owlBox.del('open').catch(() => {});
+    window.expensiarmusOpen(note.route);
+  }).catch(() => {});
+}
+navigator.serviceWorker?.addEventListener('message', (event) => {
+  if (event.data?.type !== 'owl-open') return;
+  window.owlBox?.del('open').catch(() => {});
+  window.expensiarmusOpen(event.data.route);
+});
 
 applySettings();
 render();
 scheduleOwls();
 updateWidget();
+takeOwlNote();
+refreshPush();
