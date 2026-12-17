@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds Expensiarmus.ipa for AltStore (which signs it with your free Apple ID).
-# Needs Xcode and XcodeGen. Usage: ios/build-ipa.sh
+# Needs Xcode and XcodeGen. Usage: archive/ios/build-ipa.sh (archived: no longer built, see README.md here)
 set -eu
 cd "$(dirname "$0")"
 xcodegen generate --quiet

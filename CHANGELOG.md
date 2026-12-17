@@ -1,5 +1,15 @@
 # Changelog
 
+## Repository: iPhone app archived (2026-12-17)
+
+### Changed
+- **The native iPhone app is archived:** `ios/` moved to `archive/ios/`, with its own README holding what it was and its old build and install steps (moved out of DEPLOYMENT.md). It is no longer built, versioned or released: the iPhone runs the web app from the home screen, with the evening owl by push. Only the Android app and the web app are released from now on.
+- The archived project still builds from its new place (`archive/ios/build-ipa.sh`; `project.yml` now points to `../../web`). The web app keeps its messages to the app, so the archive would work again as it was.
+- README and DEPLOYMENT say the iPhone app is archived; the icon steps and `art/make-icons.swift` name the archived path.
+
+### Tests
+- Web 124 (the test that checks the archived app's notification tap now reads it from `archive/ios/`). All passing. The archived app built with `archive/ios/build-ipa.sh` from its new place.
+
 ## 1.25.1 (Android), web app 1.27.1 and iPhone app 1.23.1 – unreleased (2026-12-17)
 
 ### Added

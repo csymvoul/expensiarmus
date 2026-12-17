@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 // Makes every app icon from art/logo.jpg (a gold coin pouch with a sparkling wand on burgundy).
 //   swiftc -O -o /tmp/make-icons art/make-icons.swift && /tmp/make-icons art/logo.jpg <outdir>
-// then copy the PNGs to web/icons, ios/.../AppIcon.appiconset and app/src/main/res/mipmap-*.
+// then copy the PNGs to web/icons, archive/ios/.../AppIcon.appiconset (archived iPhone app) and app/src/main/res/mipmap-*.
 // Crops the logo art into squares and writes PNG icons.
 let args = CommandLine.arguments
 let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[1]) as CFURL, nil)!

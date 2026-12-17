@@ -127,61 +127,9 @@ Later changes to the Worker: `npm test`, then `npx wrangler@4 deploy`. To see it
 
 If `.vapid-private.json` is lost, make new keys (step 1), store the secret again (step 4), release the web app with the new public key, and turn notifications on again on each phone.
 
-## iPhone app (personal use, free Apple ID)
+## iPhone app (archived)
 
-The app in `ios/` is installed on your own iPhone with **AltStore**, which signs it with a free Apple ID and renews the signature before the 7-day limit.
-
-### Requirements
-
-- **Xcode** from the Mac App Store. Open it once and let it install the iOS components.
-- **XcodeGen**: `brew install xcodegen`
-- **AltServer** for Mac and **AltStore** on the iPhone, from https://altstore.io (follow their install guide; it needs your Apple ID, and many people use a separate free Apple ID for this).
-
-### Build
-
-```bash
-ios/build-ipa.sh
-```
-
-This generates the Xcode project, builds the app with the current `web/` folder inside, and writes an unsigned `ios/Expensiarmus.ipa`. AltStore signs it when installing. Run the Swift unit tests with:
-
-```bash
-cd ios && xcodegen generate && xcodebuild test -project Expensiarmus.xcodeproj -scheme Expensiarmus -destination 'platform=iOS Simulator,name=iPhone 16'
-```
-
-(Pick any installed simulator for the name.)
-
-### Install
-
-1. Start **AltServer** on the Mac.
-2. Get `ios/Expensiarmus.ipa` onto the iPhone (AirDrop or Files), open it with **AltStore**, and let it install.
-3. If iOS asks: turn on **Settings → Privacy & Security → Developer Mode**, and trust your Apple ID under **Settings → General → VPN & Device Management**.
-4. Open Expensiarmus and allow notifications for the 21:30 owl.
-
-### Keep it from expiring (automatic)
-
-A free Apple ID signature lasts 7 days. AltStore renews it in the background whenever the iPhone and the Mac are on the same Wi-Fi with AltServer running. To make that reliable:
-
-- iPhone: **Settings → General → Background App Refresh** on for AltStore; avoid leaving Low Power Mode on all the time.
-- iPhone: **Shortcuts → Automation → New → Charger → Is Connected → Run Immediately**, action **AltStore: Refresh All**. Every night on charge at home it renews the app.
-- Mac: keep AltServer running and let the Mac stay awake on power (**System Settings → Battery/Energy → Prevent automatic sleeping when the display is off**), at least overnight.
-
-### The widget
-
-The app carries a home-screen widget (a WidgetKit extension, `com.csymvoul.expensiarmus.widget`) that shares data with the app through the App Group `group.com.csymvoul.expensiarmus`. `build-ipa.sh` signs both ad hoc with their entitlements so AltStore sees the App Group and asks for it when it signs them with your Apple ID; if AltStore renames the group, the app and the widget read the new name from their own provisioning profile.
-
-- The widget needs its own App ID, which counts toward the free account's limit (10 App IDs a week). If AltStore asks whether to keep the app's extensions, choose **Keep**; without them the app works as before, just without the widget.
-- Open the app once after installing (it fills the widget), then long-press the home screen → **+** → Expensiarmus → The Ledger (small or medium).
-
- it just won't open until AltStore refreshes it (open AltStore → My Apps → Refresh All with the Mac nearby). Your data is kept.
-
-### Updating
-
-Build again with `ios/build-ipa.sh`, AirDrop the new `.ipa` to the iPhone and install it through **AltStore → My Apps → +** (not AltServer's "Sideload .ipa", which can create a new certificate and make iOS ask to trust the developer again). Bump `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `ios/project.yml` for each update. The data stays in the app (and in its backup file).
-
-### Old web address
-
-Until 1.8 the repository was called `expenses-app`, so the web app lived at https://csymvoul.github.io/expenses-app/. A separate small repository, `csymvoul/expenses-app`, now holds only a forwarding page (and an offline worker that removes the old installed copy), so old links and home-screen icons open https://csymvoul.github.io/expensiarmus/. Saved expenses carry over, because both addresses are on the same site and share its storage.
+The native iPhone app is no longer built or used (since 2026-12-17): the iPhone runs the web app from the home screen instead, with the evening owl by push (see "Evening owl for the web app (push)" above). Its code and its build and install steps are kept in [archive/ios/](archive/ios/README.md).
 
 ## App icons
 
@@ -191,7 +139,7 @@ The icons for all three apps are made from `art/logo.jpg`:
 swiftc -O -o /tmp/make-icons art/make-icons.swift && /tmp/make-icons art/logo.jpg /tmp/icons
 ```
 
-Then copy `icon-512.png`, `icon-192.png`, `icon-maskable-512.png`, `apple-touch-icon.png` and `favicon-64.png` to `web/icons/`, `icon-1024.png` to `ios/Expensiarmus/Assets.xcassets/AppIcon.appiconset/`, and each `ic_launcher_foreground-<density>.png` to `app/src/main/res/mipmap-<density>/ic_launcher_foreground.png`.
+Then copy `icon-512.png`, `icon-192.png`, `icon-maskable-512.png`, `apple-touch-icon.png` and `favicon-64.png` to `web/icons/`, `icon-1024.png` to `archive/ios/Expensiarmus/Assets.xcassets/AppIcon.appiconset/` (archived iPhone app), and each `ic_launcher_foreground-<density>.png` to `app/src/main/res/mipmap-<density>/ic_launcher_foreground.png`.
 
 ## Category and tab emblems
 

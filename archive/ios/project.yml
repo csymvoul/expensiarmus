@@ -17,7 +17,7 @@ targets:
       - path: Expensiarmus
       - path: Shared
       # The web app, bundled as a folder so its files keep their paths.
-      - path: ../web
+      - path: ../../web
         type: folder
         buildPhase: resources
     info:

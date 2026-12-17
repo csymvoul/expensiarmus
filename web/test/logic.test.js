@@ -1578,7 +1578,7 @@ test('tapping the owl opens the app (the Ledger), not Quick add, in the web app 
   assert.match(sw, /const route = event\.notification\.data\?\.route \|\| '#\/';/);
   assert.match(readFileSync(webFile('js/reminder.js'), 'utf8'), /route: '#\/', \.\.\.reminderMessage\(expenses, date, words, goals\)/);
   assert.match(readFileSync(webFile('js/app.js'), 'utf8'), /upcomingReminders\(data\.expenses, from, 30, settings\.reminderTime, W, data\.goals\)/);
-  const swift = readFileSync(new URL('../../ios/Expensiarmus/OwlScheduler.swift', import.meta.url), 'utf8') + readFileSync(new URL('../../ios/Expensiarmus/ExpensiarmusApp.swift', import.meta.url), 'utf8');
+  const swift = readFileSync(new URL('../../archive/ios/Expensiarmus/OwlScheduler.swift', import.meta.url), 'utf8') + readFileSync(new URL('../../archive/ios/Expensiarmus/ExpensiarmusApp.swift', import.meta.url), 'utf8');
   assert.doesNotMatch(swift, /\?\? "#\/edit"/);
   assert.equal((swift.match(/\?\? "#\/"/g) ?? []).length, 2);
 });
