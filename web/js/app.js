@@ -12,6 +12,7 @@ import { wordsFor } from './words.js';
 import { widgetContent } from './widget.js';
 import { pushSupport, environment, currentSubscription, turnOn, turnOff, updateTime, deviceId } from './push.js';
 import { PUSH } from './push-config.js';
+import { APP_VERSION } from './version.js';
 import { loadSettings, saveSettings, validTime } from './settings.js';
 
 const app = document.getElementById('app');
@@ -1204,6 +1205,7 @@ function settingsScreen() {
       <p class="small soft">Bring expenses in from a CSV: a Geminio backup, or a spreadsheet with the same columns. You see what will be added first; expenses already in the ledger are skipped.</p>
       <button class="btn" data-action="import"><span class="frame"><span class="frame-inner">${esc(W.importButton)}</span></span></button>
       <input type="file" id="import-file" accept=".csv,text/csv,text/comma-separated-values,text/plain" data-input="import-file" hidden>`)}
+    <p class="app-version">Expensiarmus web ${APP_VERSION}</p>
   </main>${tabBar('settings')}${ui.importing ? importModal(ui.importing) : ''}`;
 }
 

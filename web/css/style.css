@@ -268,6 +268,8 @@ main.form { display: flex; flex-direction: column; gap: 16px; }
 .legend-goal { display: block; padding: 4px 24px 0 40px; }
 .legend .h-small { font-size: 13px; }
 /* The category and food cards (Ledger and Annals): rows and the chart closer together. */
+/* The version line at the bottom of Settings, so you can tell which version the phone is running. */
+.app-version { margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--ink-soft); }
 .card.tight > .paper { gap: 2px; }
 .card.tight .legend { padding: 3px 6px; }
 .card.tight .donut { margin: 0 auto 4px; }

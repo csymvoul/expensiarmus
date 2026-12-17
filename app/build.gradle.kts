@@ -21,8 +21,8 @@ android {
         applicationId = "com.csymvoul.expenses"
         minSdk = 26
         targetSdk = 35
-        versionCode = 43
-        versionName = "1.25.0"
+        versionCode = 44
+        versionName = "1.25.1"
     }
 
     signingConfigs {

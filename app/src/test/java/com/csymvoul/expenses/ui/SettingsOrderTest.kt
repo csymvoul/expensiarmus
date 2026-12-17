@@ -16,4 +16,11 @@ class SettingsOrderTest {
         assertTrue("every card is there", at.all { it > 0 })
         assertEquals(at.sorted(), at)
     }
+
+    @Test fun `Settings ends with the version line`() {
+        val screen = java.io.File("src/main/java/com/csymvoul/expenses/ui/screens/SettingsScreen.kt").readText()
+        val apparate = screen.indexOf("WizardButton(onClick = onImport)")
+        val version = screen.indexOf("\"Expensiarmus \$appVersion\"")
+        org.junit.Assert.assertTrue(apparate in 1 until version)
+    }
 }

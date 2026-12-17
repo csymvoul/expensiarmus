@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.25.1 (Android), web app 1.27.1 and iPhone app 1.23.1 – unreleased (2026-12-17)
+
+### Added
+- **The version at the bottom of Settings**, so you can tell which version the phone is running: "Expensiarmus web 1.27.1" in the web and iPhone apps, "Expensiarmus 1.25.1" on Android. The web app's version lives in `web/js/version.js`; the service worker's cache is named after the same number (a test keeps them in step).
+
+### Tests
+- Android 218 (1 new: the version line ends Settings), web 124 (1 new: the version line, and the service worker's cache matching it). All passing.
+
+### Known issues
+- iOS shows "from Expensiarmus" on the owl's top line. It isn't part of what the app sends: iOS adds it to every notification from a home-screen web app, and a web app can't hide it.
+
 ## 1.25.0 (Android), web app 1.27.0 and iPhone app 1.23.0 – unreleased (2026-12-17)
 
 ### Changed

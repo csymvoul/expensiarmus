@@ -1582,3 +1582,13 @@ test('tapping the owl opens the app (the Ledger), not Quick add, in the web app 
   assert.doesNotMatch(swift, /\?\? "#\/edit"/);
   assert.equal((swift.match(/\?\? "#\/"/g) ?? []).length, 2);
 });
+
+test('Settings ends with the running version, and the service worker\'s cache carries the same one', async () => {
+  const { APP_VERSION } = await import('../js/version.js');
+  assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
+  const sw = readFileSync(webFile('sw.js'), 'utf8');
+  assert.equal(sw.match(/const VERSION = '([^']+)';/)[1], `expensiarmus-web-${APP_VERSION}`);
+  assert.match(sw, /'js\/version\.js'/);
+  const app = readFileSync(webFile('js/app.js'), 'utf8');
+  assert.match(app, /<p class="app-version">Expensiarmus web \$\{APP_VERSION\}<\/p>\n  <\/main>\$\{tabBar\('settings'\)\}/);
+});

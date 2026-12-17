@@ -182,6 +182,14 @@ fun SettingsScreen(
                 )
                 WizardButton(onClick = onImport) { Text(w.importButton) }
             }
+            // The version line, so you can tell which version the phone is running.
+            Text(
+                "Expensiarmus $appVersion",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
         }
     }
 

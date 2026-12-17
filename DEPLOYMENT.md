@@ -75,7 +75,7 @@ Then open http://127.0.0.1:8642/.
 
 ### Releasing a change
 
-When you change any file in `web/`, also bump `VERSION` in `web/sw.js` (for example `expensiarmus-web-1.0.1`). Phones then drop the old offline copy. Installed apps pick up a new version the second time they are opened after the deploy: the first launch downloads it in the background.
+When you change any file in `web/`, also bump `VERSION` in `web/sw.js` (for example `expensiarmus-web-1.0.1`) and `APP_VERSION` in `web/js/version.js` to the same number (a test checks they match); the version is shown at the bottom of Settings. Phones then drop the old offline copy. Installed apps pick up a new version the second time they are opened after the deploy: the first launch downloads it in the background.
 
 ### Install on an iPhone
 
