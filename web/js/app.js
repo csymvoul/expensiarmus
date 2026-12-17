@@ -88,7 +88,7 @@ function updateWidget() {
 
 /** The evening owls from [from] on (30 evenings, if the reminder is on), with the month's recap on each 1st. */
 function owlsFrom(from) {
-  const evenings = settings.reminderOn ? upcomingReminders(data.expenses, from, 30, settings.reminderTime, W) : [];
+  const evenings = settings.reminderOn ? upcomingReminders(data.expenses, from, 30, settings.reminderTime, W, data.goals) : [];
   // On the 1st, a second owl sums up the month just finished (opens the Ledger, not Record expense).
   const recaps = evenings.filter((o) => o.date.endsWith('-01')).flatMap((o) => {
     const r = monthRecap(data, recapMonthFor(o.date));
@@ -105,7 +105,7 @@ function scheduleOwls() {
   if (!nativeBridge) {
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
-    window.owlBox?.set('owls', { owls: owlsFrom(midnight), fallback: { title: W.owlNothing, body: 'Tap to record what you spent.' } }).catch(() => {});
+    window.owlBox?.set('owls', { owls: owlsFrom(midnight), fallback: { title: W.owlNothing, body: 'Tap to open the ledger.' } }).catch(() => {});
   }
 }
 
@@ -182,7 +182,7 @@ function webReminderHelp(t) {
     return `<p class="small soft">A web app can't send scheduled notifications on iPhone, so let the <b>Reminders</b> app do it: add a reminder <i>"Record today's expenses in Expensiarmus"</i>, tap <b>ⓘ</b>, turn on <b>Date</b> and <b>Time</b>, set <b>${t}</b>, <b>Repeat: Daily</b>. After ${t} the app also shows a banner if nothing was recorded that day.</p>`;
   }
   if (!settings.reminderOn) return banner;
-  const what = `every day at ${t}: <i>"${esc(W.owlNothing)}"</i>, or the day's count and total. Tap it to record an expense. Your expenses never leave the phone; the owl's server only knows when to wake it.`;
+  const what = `every day at ${t}: <i>"${esc(W.owlNothing)}"</i>, or the day's count and total and where the month stands. Tap it to open the app. Your expenses never leave the phone; the owl's server only knows when to wake it.`;
   const error = ui.push.error ? `<p class="error">${esc(ui.push.error)}</p>` : '';
   switch (ui.push.state) {
     case 'on':
@@ -1174,7 +1174,7 @@ function settingsScreen() {
   const t = settings.reminderTime;
   const reminderHelp = nativeBridge
     ? `${denied ? '<p class="error">Notifications are switched off for Expensiarmus. Turn them on in iPhone Settings → Notifications → Expensiarmus.</p>' : ''}
-       <p class="small soft">Every day at ${t}: <i>"${esc(W.owlNothing)}"</i>, or the day's count and total. Tap it to record an expense.</p>`
+       <p class="small soft">Every day at ${t}: <i>"${esc(W.owlNothing)}"</i>, or the day's count and total and where the month stands. Tap it to open the app.</p>`
     : webReminderHelp(t);
   return `${header(W.settings, { icon: TAB_ICONS.settings })}
   <main class="with-tabs">

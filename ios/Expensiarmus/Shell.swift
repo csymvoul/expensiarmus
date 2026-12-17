@@ -33,7 +33,7 @@ final class Shell: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         webView.load(URLRequest(url: url))
     }
 
-    /// Opens a screen of the web app, e.g. "#/edit" from a tapped notification.
+    /// Opens a screen of the web app, e.g. "#/" from a tapped notification or "#/edit" from the widget.
     func open(route: String) {
         guard let webView, !webView.isLoading else {
             pendingRoute = route

@@ -307,18 +307,18 @@ test('reminder wording matches the Android app', () => {
   const day = '2026-11-22';
   const none = reminderMessage([e('2026-11-21', 500, 'OTHER')], day);
   assert.equal(none.title, '🦉 Owl post: did you forget the ledger?');
-  assert.equal(none.body, 'No expenses recorded today. Tap to record what you spent.');
+  assert.equal(none.body, 'No expenses today · November: €5.00');
   const some = reminderMessage([e(day, 1000, 'OTHER'), e(day, 3000, 'OTHER', 50), e('2026-11-21', 9999, 'OTHER')], day);
   assert.equal(some.title, '🦉 Owl post: anything else for the ledger?');
-  assert.equal(some.body, 'Today: 2 expenses, €25.00. Tap to add anything you missed.');
-  assert.equal(reminderMessage([e(day, 450, 'OTHER')], day).body, 'Today: 1 expense, €4.50. Tap to add anything you missed.');
+  assert.equal(some.body, 'Today: 2 expenses, €25.00 · November: €124.99');
+  assert.equal(reminderMessage([e(day, 450, 'OTHER')], day).body, 'Today: 1 expense, €4.50 · November: €4.50');
 });
 
 test('upcoming reminders start today before 21:30', () => {
   const list = upcomingReminders([e('2026-11-22', 1200, 'OTHER')], new Date(2026, 10, 22, 9, 0), 30);
   assert.equal(list.length, 30);
   assert.equal(list[0].date, '2026-11-22');
-  assert.equal(list[0].body, 'Today: 1 expense, €12.00. Tap to add anything you missed.');
+  assert.equal(list[0].body, 'Today: 1 expense, €12.00 · November: €12.00');
   assert.equal(list[1].date, '2026-11-23');
   assert.equal(list[1].title, '🦉 Owl post: did you forget the ledger?');
   assert.equal(list.at(-1).date, '2026-12-21');
@@ -1474,9 +1474,9 @@ test('the owl box picks today\'s owls, the recap on the 1st, and a fallback so a
     { date: '2027-01-01', title: 'Evening', body: 'E' },
     { date: '2027-01-01', id: 'recap-2026-12', route: '#/', title: 'Recap', body: 'R' },
   ], fallback: { title: 'Did you forget?', body: 'Tap.' } };
-  assert.deepEqual(owlBox.pickOwls(box, '2026-12-16'), [{ title: 'T16', body: 'B16', route: '#/edit', tag: 'owl-2026-12-16' }]);
-  assert.deepEqual(owlBox.pickOwls(box, '2027-01-01').map((o) => [o.title, o.route, o.tag]), [['Evening', '#/edit', 'owl-2027-01-01'], ['Recap', '#/', 'recap-2026-12']]);
-  assert.deepEqual(owlBox.pickOwls(box, '2026-12-20'), [{ title: 'Did you forget?', body: 'Tap.', route: '#/edit', tag: 'owl-2026-12-20' }]);
+  assert.deepEqual(owlBox.pickOwls(box, '2026-12-16'), [{ title: 'T16', body: 'B16', route: '#/', tag: 'owl-2026-12-16' }]);
+  assert.deepEqual(owlBox.pickOwls(box, '2027-01-01').map((o) => [o.title, o.route, o.tag]), [['Evening', '#/', 'owl-2027-01-01'], ['Recap', '#/', 'recap-2026-12']]);
+  assert.deepEqual(owlBox.pickOwls(box, '2026-12-20'), [{ title: 'Did you forget?', body: 'Tap.', route: '#/', tag: 'owl-2026-12-20' }]);
   assert.equal(owlBox.pickOwls(null, '2026-12-20')[0].title, "Did you record today's expenses?");
   assert.equal(owlBox.localDay(new Date(2026, 11, 5, 23, 59)), '2026-12-05');
   const now = Date.parse('2026-12-16T19:31:00Z');
@@ -1525,7 +1525,8 @@ test('the owl box keeps today\'s owl after the reminder time, with the day\'s co
   const fromMidnight = upcomingReminders(list, new Date(2026, 11, 16, 0, 0), 30, '16:49', wordsFor(true));
   assert.equal(fromMidnight[0].date, '2026-12-16');
   assert.equal(fromMidnight[0].title, '🦉 Owl post: anything else for the ledger?');
-  assert.equal(fromMidnight[0].body, 'Today: 2 expenses, €45.50. Tap to add anything you missed.');
+  assert.equal(fromMidnight[0].body, 'Today: 2 expenses, €45.50 · December: €45.50');
+  assert.equal(fromMidnight[0].route, '#/');
   assert.equal(fromMidnight.length, 30);
   // Counted from 17:00 (as for the iPhone app's scheduled notifications), today's is gone: the bug the box had.
   assert.equal(upcomingReminders(list, new Date(2026, 11, 16, 17, 0), 30, '16:49', wordsFor(true))[0].date, '2026-12-17');
@@ -1556,4 +1557,28 @@ test('while notifications are on, opening the app re-registers quietly with the 
   assert.match(app, /const pushConfig = \(\) => \(\{ \.\.\.PUSH, device: deviceId\(storage\) \}\);/);
   assert.match(app, /if \(state === 'on' && settings\.reminderOn\) updateTime\(pushConfig\(\), settings\.reminderTime, timeZone\(\)\)\.catch\(\(\) => \{\}\);/);
   assert.doesNotMatch(app, /turnOn\(PUSH|turnOff\(PUSH|updateTime\(PUSH/);
+});
+
+test('the owl says where the month stands, with the whole-month ward when there is one, and fits two lines', async () => {
+  const { setGoal } = await import('../js/goals.js');
+  const { wordsFor } = await import('../js/words.js');
+  const list = [e('2026-12-17', 4200, 'SUPERMARKET'), e('2026-12-17', 1000, 'FUEL'), e('2026-12-17', 3000, 'OTHER', 50), e('2026-12-02', 110000, 'RENT'), e('2026-11-30', 9999, 'OTHER')];
+  const goals = setGoal(emptyData().goals, null, '2026-12', 150000, true);
+  const some = reminderMessage(list, '2026-12-17', wordsFor(true), goals);
+  assert.equal(some.body, 'Today: 3 expenses, €67.00 · December: €1,167.00, 78% of your ward');
+  assert.ok(some.body.length <= 70, `${some.body.length} characters`);
+  assert.equal(reminderMessage(list, '2026-12-18', wordsFor(false), goals).body, 'No expenses today · December: €1,167.00, 78% of your goal');
+  // A category ward alone doesn't count: only the whole-month one.
+  const catOnly = setGoal(emptyData().goals, 'RENT', '2026-12', 100000, true);
+  assert.equal(reminderMessage(list, '2026-12-18', wordsFor(true), catOnly).body, 'No expenses today · December: €1,167.00');
+});
+
+test('tapping the owl opens the app (the Ledger), not Quick add, in the web app and the iPhone app', () => {
+  const sw = readFileSync(webFile('sw.js'), 'utf8');
+  assert.match(sw, /const route = event\.notification\.data\?\.route \|\| '#\/';/);
+  assert.match(readFileSync(webFile('js/reminder.js'), 'utf8'), /route: '#\/', \.\.\.reminderMessage\(expenses, date, words, goals\)/);
+  assert.match(readFileSync(webFile('js/app.js'), 'utf8'), /upcomingReminders\(data\.expenses, from, 30, settings\.reminderTime, W, data\.goals\)/);
+  const swift = readFileSync(new URL('../../ios/Expensiarmus/OwlScheduler.swift', import.meta.url), 'utf8') + readFileSync(new URL('../../ios/Expensiarmus/ExpensiarmusApp.swift', import.meta.url), 'utf8');
+  assert.doesNotMatch(swift, /\?\? "#\/edit"/);
+  assert.equal((swift.match(/\?\? "#\/"/g) ?? []).length, 2);
 });

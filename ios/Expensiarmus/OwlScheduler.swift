@@ -3,7 +3,7 @@ import UserNotifications
 
 /// One evening's reminder, as sent by the web app (see web/js/reminder.js). On the 1st the web app
 /// also sends last month's recap, with its own [key] (so it doesn't replace that evening's owl) and
-/// [route] (it opens the Ledger rather than Record expense).
+/// [route] (the Ledger).
 struct Owl {
     let date: DateComponents
     let title: String
@@ -25,7 +25,7 @@ struct Owl {
         self.title = title
         self.body = body
         self.key = message["id"] as? String
-        self.route = message["route"] as? String ?? "#/edit"
+        self.route = message["route"] as? String ?? "#/"
     }
 }
 

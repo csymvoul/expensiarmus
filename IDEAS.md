@@ -2,6 +2,12 @@
 
 Options that were considered and set aside, kept for later. Newest first.
 
+## A widget for the web app on iPhone (2026-12-17)
+
+The web app can't have a real widget (iOS gives home-screen web apps none). Instead, the evening owl now also says where the month stands. Set aside:
+
+- **A widget through a widget app (e.g. Scriptable), fed through the owl server.** The app would upload a small summary (month total, ward bars, the trip on) to the push Worker under a per-device key; a Scriptable widget would fetch and draw it like the Android widget. Set aside: the monthly totals, wards and trip would be stored on Cloudflare (today no expense data leaves the phone); tapping it can't open the home-screen app (iOS opens a Safari tab with separate data); it only refreshes every 15–60 minutes and needs a third-party app and a pasted script.
+
 ## Evening owl and widget on the new iPhone (2026-12-16)
 
 The new iPhone has no Developer Mode, so the AltStore app (notifications, widget, backup) can't be installed; the web app gets its owl by push from a Cloudflare Worker instead. Set aside:

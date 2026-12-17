@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.25.0 (Android), web app 1.27.0 and iPhone app 1.23.0 – unreleased (2026-12-17)
+
+### Changed
+- **The evening owl says where the month stands**, in two short lines: "Today: 3 expenses, €67.00 · December: €1,167.00, 78% of your ward" (the ward part only when the whole month has a ward; "goal" in plain words), or "No expenses today · December: €1,167.00…". The "Tap to…" sentence is gone to make room. Same wording in all three apps.
+- **Tapping the owl opens the app (the Ledger)** instead of Quick add, in all three apps. The widgets' ➕ still opens Quick add.
+
+### Tests
+- Android 217 (2 new: the month line with and without the whole-month ward and its length; the tap no longer opening Quick add), web 123 (2 new: the same, and the tap in the web app, service worker and iPhone app; older owl tests updated). All passing.
+
+### Known issues
+- On the iPhone the new wording appears once the updated app has loaded and written the coming owls again (open it twice).
+
 ## Web app 1.26.2 – unreleased (2026-12-16)
 
 ### Fixed

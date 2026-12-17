@@ -1,8 +1,12 @@
 package com.csymvoul.expenses.domain
 
 import com.csymvoul.expenses.model.Expense
+import com.csymvoul.expenses.model.Goals
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.time.ZonedDateTime
 
 /** When the evening reminder fires and what it says. */
@@ -27,15 +31,24 @@ object Reminder {
 
     data class Message(val title: String, val text: String)
 
-    fun message(expenses: List<Expense>, today: LocalDate, words: Words = Words.WIZARD): Message {
+    private val MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
+
+    /** "December: €1,184.30", with ", 79% of your ward" when the whole month has a ward. */
+    private fun monthLine(expenses: List<Expense>, month: YearMonth, goals: Goals, words: Words): String {
+        val total = expenses.filter { YearMonth.from(it.date) == month }.sumOf { it.myShareCents }
+        val ward = goals.goalFor(null, month)?.let { ", ${GoalProgress(it.cents, total).percent}% of your ${words.ward}" }.orEmpty()
+        return "${month.format(MONTH)}: ${Money.format(total)}$ward"
+    }
+
+    /**
+     * The owl for [today]: the day's count and total, then where the month stands. Short enough for two lines
+     * on a lock screen. Same wording as the web app (web/js/reminder.js). Tapping it opens the app.
+     */
+    fun message(expenses: List<Expense>, today: LocalDate, words: Words = Words.WIZARD, goals: Goals = Goals()): Message {
         val todays = expenses.filter { it.date == today }
-        if (todays.isEmpty()) {
-            return Message(words.owlNothing, "No expenses recorded today. Tap to record what you spent.")
-        }
+        val month = monthLine(expenses, YearMonth.from(today), goals, words)
+        if (todays.isEmpty()) return Message(words.owlNothing, "No expenses today · $month")
         val count = if (todays.size == 1) "1 expense" else "${todays.size} expenses"
-        return Message(
-            words.owlSome,
-            "Today: $count, ${Money.format(todays.sumOf { it.myShareCents })}. Tap to add anything you missed.",
-        )
+        return Message(words.owlSome, "Today: $count, ${Money.format(todays.sumOf { it.myShareCents })} · $month")
     }
 }

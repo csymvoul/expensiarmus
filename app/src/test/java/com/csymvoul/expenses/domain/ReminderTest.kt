@@ -51,15 +51,35 @@ class ReminderTest {
     @Test fun `nothing recorded today`() {
         val m = Reminder.message(listOf(e(today.minusDays(1), 500)), today)
         assertEquals("🦉 Owl post: did you forget the ledger?", m.title)
-        assertEquals("No expenses recorded today. Tap to record what you spent.", m.text)
+        assertEquals("No expenses today · November: €5.00", m.text)
     }
 
     @Test fun `some expenses today uses my share`() {
         val m = Reminder.message(listOf(e(today, 1_000), e(today, 3_000, 50), e(today.minusDays(1), 9_999)), today)
         assertEquals("🦉 Owl post: anything else for the ledger?", m.title)
-        assertEquals("Today: 2 expenses, €25.00. Tap to add anything you missed.", m.text)
+        assertEquals("Today: 2 expenses, €25.00 · November: €124.99", m.text)
     }
 
     @Test fun `one expense is singular`() =
-        assertEquals("Today: 1 expense, €4.50. Tap to add anything you missed.", Reminder.message(listOf(e(today, 450)), today).text)
+        assertEquals("Today: 1 expense, €4.50 · November: €4.50", Reminder.message(listOf(e(today, 450)), today).text)
+
+    @Test fun `the owl says where the month stands, with the whole-month ward, in two short lines`() {
+        val d = LocalDate.of(2026, 12, 17)
+        fun x(date: LocalDate, cents: Long, c: Category, pct: Int = 100) = Expense("$date$cents$c", date, "x", cents, c, pct)
+        val list = listOf(x(d, 4_200, Category.SUPERMARKET), x(d, 1_000, Category.FUEL), x(d, 3_000, Category.OTHER, 50), x(LocalDate.of(2026, 12, 2), 110_000, Category.RENT), x(LocalDate.of(2026, 11, 30), 9_999, Category.OTHER))
+        val goals = com.csymvoul.expenses.model.Goals().set(null, java.time.YearMonth.of(2026, 12), 150_000, onwards = true)
+        val some = Reminder.message(list, d, Words.WIZARD, goals).text
+        assertEquals("Today: 3 expenses, €67.00 · December: €1,167.00, 78% of your ward", some)
+        org.junit.Assert.assertTrue(some.length <= 70)
+        assertEquals("No expenses today · December: €1,167.00, 78% of your goal", Reminder.message(list, d.plusDays(1), Words.PLAIN, goals).text)
+        val catOnly = com.csymvoul.expenses.model.Goals().set(Category.RENT, java.time.YearMonth.of(2026, 12), 100_000, onwards = true)
+        assertEquals("No expenses today · December: €1,167.00", Reminder.message(list, d.plusDays(1), Words.WIZARD, catOnly).text)
+    }
+
+    @Test fun `tapping the owl opens the app, not Quick add`() {
+        val notifier = java.io.File("src/main/java/com/csymvoul/expenses/reminder/OwlNotifier.kt").readText()
+        val show = notifier.substring(notifier.indexOf("fun show("), notifier.indexOf("fun showRecap("))
+        org.junit.Assert.assertFalse(show.contains("EXTRA_RECORD"))
+        org.junit.Assert.assertTrue(show.contains("Reminder.message(data.expenses, LocalDate.now(), AppSettings.get(context).words, data.goals)"))
+    }
 }

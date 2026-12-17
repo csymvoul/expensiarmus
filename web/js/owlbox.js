@@ -5,7 +5,7 @@
 (function (root) {
   const DB = 'expensiarmus-owl';
   const STORE = 'kv';
-  const FALLBACK = { title: "Did you record today's expenses?", body: 'Tap to record what you spent.' };
+  const FALLBACK = { title: "Did you record today's expenses?", body: 'Tap to open the ledger.' };
 
   function run(mode, work) {
     return new Promise((resolve, reject) => {
@@ -35,12 +35,13 @@
     /**
      * The notifications for [day] from the saved box ({ owls: [...], fallback }): that evening's owl (and on the 1st
      * the month's recap). A push must always show something, so with nothing saved for the day the fallback owl.
+     * A tap opens the app (the Ledger).
      */
     pickOwls(box, day) {
       const owls = (box && Array.isArray(box.owls) ? box.owls : []).filter((o) => o && o.date === day && o.title);
-      if (owls.length) return owls.map((o) => ({ title: o.title, body: o.body || '', route: o.route || '#/edit', tag: o.id || `owl-${day}` }));
+      if (owls.length) return owls.map((o) => ({ title: o.title, body: o.body || '', route: o.route || '#/', tag: o.id || `owl-${day}` }));
       const f = (box && box.fallback) || FALLBACK;
-      return [{ title: f.title || FALLBACK.title, body: f.body || FALLBACK.body, route: '#/edit', tag: `owl-${day}` }];
+      return [{ title: f.title || FALLBACK.title, body: f.body || FALLBACK.body, route: '#/', tag: `owl-${day}` }];
     },
 
     /** A tap's note is acted on only while fresh, so an old note never jumps the app somewhere later. */

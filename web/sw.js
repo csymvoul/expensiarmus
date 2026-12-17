@@ -3,7 +3,7 @@
 // Bump VERSION when files change so old caches are cleared.
 importScripts('js/owlbox.js');
 
-const VERSION = 'expensiarmus-web-1.26.2';
+const VERSION = 'expensiarmus-web-1.27.0';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'fonts/cinzel.ttf',
   'js/app.js', 'js/model.js', 'js/money.js', 'js/summary.js', 'js/queries.js', 'js/csv.js', 'js/store.js', 'js/reminder.js', 'js/goals.js', 'js/words.js', 'js/settings.js', 'js/trips.js', 'js/widget.js', 'js/owlbox.js', 'js/push.js', 'js/push-config.js',
@@ -62,10 +62,10 @@ self.addEventListener('push', (event) => {
   })());
 });
 
-// A tap opens the app at Quick add (the recap: the Ledger). The note covers iOS opening the start page instead.
+// A tap opens the app (the Ledger). The note covers iOS opening the start page instead of the asked-for screen.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const route = event.notification.data?.route || '#/edit';
+  const route = event.notification.data?.route || '#/';
   event.waitUntil((async () => {
     try {
       await self.owlBox.set('open', { route, at: Date.now() });

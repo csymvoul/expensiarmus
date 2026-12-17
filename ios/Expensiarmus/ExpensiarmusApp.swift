@@ -43,9 +43,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         [.banner, .sound]
     }
 
-    /// Tapping the owl opens "Record expense".
+    /// Tapping the owl opens the app (the Ledger).
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let route = response.notification.request.content.userInfo["route"] as? String ?? "#/edit"
+        let route = response.notification.request.content.userInfo["route"] as? String ?? "#/"
         await MainActor.run { shell.open(route: route) }
     }
 }

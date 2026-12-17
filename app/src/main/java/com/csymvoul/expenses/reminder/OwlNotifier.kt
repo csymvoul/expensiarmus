@@ -26,12 +26,12 @@ object OwlNotifier {
         if (!canNotify(context)) return false
         ReminderScheduler.ensureChannel(context)
         val data = ExpenseStore(File(context.filesDir, "expenses.json")).load()
-        val message = Reminder.message(data.expenses, LocalDate.now(), AppSettings.get(context).words)
+        val message = Reminder.message(data.expenses, LocalDate.now(), AppSettings.get(context).words, data.goals)
         val open = PendingIntent.getActivity(
             context,
             1,
+            // Tapping it opens the app (the Ledger).
             Intent(context, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_RECORD, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
