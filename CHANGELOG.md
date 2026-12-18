@@ -1,5 +1,13 @@
 # Changelog
 
+## Repository: README matches the archived iPhone app (2026-12-18)
+
+### Changed
+- **README no longer describes the iPhone app as in use.** The opening paragraph names the Android app and the web app only, and says the web app's evening owl registers the phone's push address, reminder time and time zone with the push service. Goal warnings are "a notification on Android, a card in the web app". The end-of-month line comes with the web app's push owl, not the iPhone app's. The home-screen widget is Android only. The icon script and `reminder.js` lines call the iPhone app archived.
+
+### Tests
+- Docs only: no code changed and no tests run.
+
 ## Repository: iPhone app archived (2026-12-17)
 
 ### Changed
